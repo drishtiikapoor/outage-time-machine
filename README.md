@@ -36,11 +36,23 @@ client --- inet --- edge --- web
 # Deploy the lab
 sudo containerlab deploy -t outage.clab.yml
 
-# Verify connectivity
-docker exec clab-outage-client ping -c 3 198.51.100.10
+## Walkthrough
+
+### 1. Before: the site is reachable
+The edge router advertises 198.51.100.0/24 and the client can reach the web server.
+
+![Website working before the outage](screenshots/before.png)
+
+### 2. Outage: the cleanup task withdraws the prefix
+Running `cleanup_task.py` withdraws the customer prefix and the site becomes unreachable.
 
 # Trigger the outage
 python3 cleanup_task.py
+
+![Website down after running the cleanup task](screenshots/after_cleanup.png)
+
+### 3. Recovery: the route is re-advertised
+Re-adding the `network` statement on the edge router brings the site back.
 
 # Restore the route
 docker exec clab-outage-edge vtysh \
@@ -48,6 +60,10 @@ docker exec clab-outage-edge vtysh \
 -c "router bgp 64512" \
 -c "address-family ipv4 unicast" \
 -c "network 198.51.100.0/24"
+
+![Website restored after recovery](screenshots/after_recovery.png)
+# Verify connectivity
+docker exec clab-outage-client ping -c 3 198.51.100.10
 
 # Destroy the lab
 sudo containerlab destroy -t outage.clab.yml --cleanup
