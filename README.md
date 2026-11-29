@@ -1,3 +1,4 @@
+![Outage lab](https://github.com/drishtiikapoor/outage-time-machine/actions/workflows/lab.yml/badge.svg)
 # outage-time-machine
 
 A small networking lab that recreates the BGP route withdrawal behind a real CDN outage, allowing you to trigger the failure, observe the impact, and restore service yourself.
