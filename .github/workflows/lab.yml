@@ -1,0 +1,71 @@
+name: Outage lab
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:   # lets you run it by hand from the Actions tab
+
+jobs:
+  outage-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install containerlab
+        run: bash -c "$(curl -sL https://get.containerlab.dev)"
+
+      - name: Deploy the lab
+        run: sudo containerlab deploy -t outage.clab.yml
+
+      - name: "Before: website should be reachable"
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec clab-outage-client curl -sf --max-time 2 http://198.51.100.10 > /dev/null; then
+              echo "Website reachable"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Website never became reachable (BGP not up?)"; exit 1
+
+      - name: Trigger the outage
+        run: python3 cleanup_task.py
+
+      - name: "Outage: website should be unreachable"
+        run: |
+          for i in $(seq 1 30); do
+            if ! docker exec clab-outage-client curl -sf --max-time 2 http://198.51.100.10 > /dev/null; then
+              echo "Website unreachable, outage reproduced"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Website still reachable, cleanup task did not withdraw the route"; exit 1
+
+      - name: Restore the route
+        run: |
+          docker exec clab-outage-edge vtysh \
+            -c "configure terminal" \
+            -c "router bgp 64512" \
+            -c "address-family ipv4 unicast" \
+            -c "network 198.51.100.0/24"
+
+      - name: "Recovery: website should be reachable again"
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec clab-outage-client curl -sf --max-time 2 http://198.51.100.10 > /dev/null; then
+              echo "Website recovered"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Website did not recover"; exit 1
+
+      - name: Show BGP state (only if something failed)
+        if: failure()
+        run: |
+          docker exec clab-outage-edge vtysh -c "show bgp summary" -c "show ip bgp"
+          docker exec clab-outage-inet vtysh -c "show bgp summary" -c "show ip bgp"
+
+      - name: Destroy the lab
+        if: always()
+        run: sudo containerlab destroy -t outage.clab.yml --cleanup
