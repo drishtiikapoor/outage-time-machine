@@ -25,8 +25,6 @@ The edge router advertises a customer prefix over BGP, making the web server rea
 
 ## Network
 
-client --- inet --- edge --- web
-
 | Device | Address | ASN |
 |----------|----------|----------|
 | client | 203.0.113.10/24 | - |

@@ -1,0 +1,4 @@
+# Always store and check out text files with Linux (LF) line endings,
+# so Windows editors don't create fake "changes" or break frr.conf
+* text=auto eol=lf
+*.png binary
